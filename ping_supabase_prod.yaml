@@ -1,0 +1,46 @@
+
+type: graph
+schedule: "0 */6 * * *" # Setiap 6 jam
+
+secrets:
+  - name: SUPABASE_URL
+    ref: prod/supabase-url
+
+  - name: SUPABASE_ANON_KEY
+    ref: prod/supabase-anon-key
+
+  - name: SUPABASE_SECRET_KEY
+    ref: prod/supabase-secret-key
+
+defaults:
+  retry_policy:
+    limit: 2
+    interval_sec: 5
+
+steps:
+  - name: ping_supabase
+    run: |
+      set -eu
+
+      : "${SUPABASE_URL:?SUPABASE_URL tidak tersedia}"
+      : "${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY tidak tersedia}"
+      : "${SUPABASE_SECRET_KEY:?SUPABASE_SECRET_KEY tidak tersedia}"
+
+      echo "Checking Supabase database..."
+
+      response=$(curl -sS \
+        --fail-with-body \
+        --max-time 20 \
+        -X POST \
+        "${SUPABASE_URL%/}/rest/v1/tmp_ping" \
+        -H "apikey: ${SUPABASE_SECRET_KEY}" \
+        -H "Authorization: Bearer ${SUPABASE_SECRET_KEY}" \
+        -H "Content-Type: application/json" \
+        -H "Prefer: return=minimal" \
+        -d '[{}]') || {
+          echo "Supabase ping or insert failed" >&2
+          exit 1
+        }
+
+      echo "Supabase database is reachable"
+      echo "Ping record inserted successfully"
