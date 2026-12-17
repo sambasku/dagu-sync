@@ -4,13 +4,14 @@
 # Pasang: salin file ini (scp) ke folder dags Dagu di homelab
 # (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
 # tidak ada symlink dan tidak ada `working_dir`.
-# Uji manual: `dagu start --profile=sambasku feed-trending`.
-# Tombol Start di UI memakai profile default DAG.
+# Uji manual: `dagu start feed-trending`.
 #
-# Nama container tidak ditulis di file ini. Jadwal memakai runtime profile
-# `sambasku`; variabel `API_CONTAINER` di profile itu masuk env run
-# (`container_name: ${API_CONTAINER}`). Staging dan produksi beda nilai,
-# di profile masing-masing.
+# Nama container tidak ditulis di file ini. `container_name` membaca
+# `${API_SAMBASKU_CONTAINER}` dari Global environment server Dagu ini
+# (Profiles & Secrets, baris Global). Staging dan produksi beda nilai,
+# di server masing-masing. Jangan taruh `profile` di `schedule`: field
+# itu filter, bukan pemilih env. Tanpa default profile DAG yang cocok,
+# cron tidak pernah jalan.
 #
 # Step memakai action bawaan `docker.run` ke container API yang sedang jalan
 # (exec lewat Docker API, tanpa binary `docker` di container Dagu): script
@@ -29,9 +30,7 @@ tags:
   - fyp
 
 # Tiap 15 menit. Satu run biasanya < 10 detik; timeout melindungi dari macet.
-schedule:
-  - expression: "*/15 * * * *"
-    profile: sambasku
+schedule: "*/15 * * * *"
 timeout_sec: 600
 hist_retention_days: 14
 
@@ -39,7 +38,7 @@ steps:
   - name: sync-feed-trending
     action: docker.run
     with:
-      container_name: ${API_CONTAINER}
+      container_name: ${API_SAMBASKU_CONTAINER}
       command: pnpm sync:feed-trending
     retry_policy:
       limit: 2

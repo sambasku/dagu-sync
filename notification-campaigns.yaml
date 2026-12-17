@@ -4,13 +4,14 @@
 # Pasang: salin file ini (scp) ke folder dags Dagu di homelab
 # (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
 # tidak ada symlink dan tidak ada `working_dir`.
-# Uji manual: `dagu start --profile=sambasku notification-campaigns`.
-# Tombol Start di UI memakai profile default DAG.
+# Uji manual: `dagu start notification-campaigns`.
 #
-# Nama container tidak ditulis di file ini. Jadwal memakai runtime profile
-# `sambasku`; variabel `API_CONTAINER` di profile itu masuk env run
-# (`container_name: ${API_CONTAINER}`). Staging dan produksi beda nilai,
-# di profile masing-masing.
+# Nama container tidak ditulis di file ini. `container_name` membaca
+# `${API_SAMBASKU_CONTAINER}` dari Global environment server Dagu ini
+# (Profiles & Secrets, baris Global). Staging dan produksi beda nilai,
+# di server masing-masing. Jangan taruh `profile` di `schedule`: field
+# itu filter, bukan pemilih env. Tanpa default profile DAG yang cocok,
+# cron tidak pernah jalan.
 #
 # Step memakai action bawaan `docker.run` ke container API yang sedang jalan
 # (script sudah ada di image, DATABASE_URL dan secret FCM ikut env container
@@ -40,9 +41,7 @@ tags:
   - notification
 
 # Tiap menit (sama dengan cron Worker lama, 5 kampanye/tick).
-schedule:
-  - expression: "* * * * *"
-    profile: sambasku
+schedule: "* * * * *"
 max_active_runs: 1
 timeout_sec: 180
 hist_retention_days: 14
@@ -51,7 +50,7 @@ steps:
   - name: run-notification-campaigns
     action: docker.run
     with:
-      container_name: ${API_CONTAINER}
+      container_name: ${API_SAMBASKU_CONTAINER}
       command: pnpm run:notification-campaigns
     retry_policy:
       limit: 3

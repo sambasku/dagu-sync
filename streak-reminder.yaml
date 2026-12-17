@@ -4,13 +4,14 @@
 # Pasang: salin file ini (scp) ke folder dags Dagu di homelab
 # (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
 # tidak ada symlink dan tidak ada `working_dir`.
-# Uji manual: `dagu start --profile=sambasku streak-reminder`.
-# Tombol Start di UI memakai profile default DAG.
+# Uji manual: `dagu start streak-reminder`.
 #
-# Nama container tidak ditulis di file ini. Jadwal memakai runtime profile
-# `sambasku`; variabel `API_CONTAINER` di profile itu masuk env run
-# (`container_name: ${API_CONTAINER}`). Staging dan produksi beda nilai,
-# di profile masing-masing.
+# Nama container tidak ditulis di file ini. `container_name` membaca
+# `${API_SAMBASKU_CONTAINER}` dari Global environment server Dagu ini
+# (Profiles & Secrets, baris Global). Staging dan produksi beda nilai,
+# di server masing-masing. Jangan taruh `profile` di `schedule`: field
+# itu filter, bukan pemilih env. Tanpa default profile DAG yang cocok,
+# cron tidak pernah jalan.
 #
 # Step memakai action bawaan `docker.run` ke container API yang sedang jalan
 # (script sudah ada di image, DATABASE_URL dan secret ikut env container itu).
@@ -36,9 +37,7 @@ tags:
   - streak
 
 # Tiap 10 menit, batch 50 user/tick (Worker lama: tiap menit, batch 5).
-schedule:
-  - expression: "*/10 * * * *"
-    profile: sambasku
+schedule: "*/10 * * * *"
 timeout_sec: 300
 hist_retention_days: 14
 
@@ -46,7 +45,7 @@ steps:
   - name: run-streak-reminder
     action: docker.run
     with:
-      container_name: ${API_CONTAINER}
+      container_name: ${API_SAMBASKU_CONTAINER}
       command: pnpm run:streak-reminder
     retry_policy:
       limit: 2
