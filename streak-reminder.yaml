@@ -19,7 +19,7 @@
 # Syarat: image yang jalan memuat `src/scripts/run-streak-reminder.ts`
 # (deploy API dulu).
 #
-# Zona waktu: TIDAK perlu `CRON_TZ`. Jam tenang 08:00-20:00 WIB dihitung di
+# Zona waktu: TIDAK perlu `CRON_TZ`. Jam tenang 16:00-22:00 WIB dihitung di
 # use case (offset UTC+7), jadi tick di luar jam itu hanya return
 # `quiet_hours`. Dedupe per user per hari WIB ada di use case (tidak dobel
 # kirim walau tick berulang).
