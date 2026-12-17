@@ -1,5 +1,6 @@
-
 type: graph
+name: ping-supabase
+group: sambasku-api
 schedule: "0 */6 * * *" # Setiap 6 jam
 
 secrets:
