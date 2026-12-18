@@ -1,0 +1,41 @@
+# Dagu DAG: snapshot "Sedang dibicarakan" hashtag (#508).
+# Runbook: docs/api/ADR-dagu-scheduler.md. Spec: docs/superpowers/specs/2026-12-18-hashtag-search-hub-design.md.
+#
+# Pasang: salin file ini (scp) ke folder dags Dagu di homelab
+# (default `~/.config/dagu/dags/`). Server tidak punya checkout repo, jadi
+# tidak ada symlink dan tidak ada `working_dir`.
+# Uji manual: `dagu start hashtag-trending`.
+#
+# Nama container tidak ditulis di file ini. `container_name` membaca
+# `${API_SAMBASKU_CONTAINER}` dari Global environment server Dagu ini
+# (Profiles & Secrets, baris Global). Staging dan produksi beda nilai,
+# di server masing-masing. Jangan taruh `profile` di `schedule`: field
+# itu filter, bukan pemilih env.
+#
+# Step memakai action bawaan `docker.run` ke container API yang sedang jalan.
+# Syarat: image yang jalan sudah memuat `src/scripts/sync-hashtag-trending.ts`
+# (deploy API dulu). Job terpisah dari feed-trending supaya gagal domain
+# satu tidak gagalkan yang lain.
+
+name: hashtag-trending
+group: sambasku-api
+description: Hitung snapshot hashtag trending (Sedang dibicarakan) untuk empty hub pencarian.
+tags:
+  - sambasku
+  - hashtag
+
+# Tiap 15 menit. Satu run biasanya < 10 detik; timeout melindungi dari macet.
+schedule: "*/15 * * * *"
+timeout_sec: 600
+hist_retention_days: 14
+
+steps:
+  - name: sync-hashtag-trending
+    action: docker.run
+    with:
+      container_name: ${API_SAMBASKU_CONTAINER}
+      command: pnpm sync:hashtag-trending
+    retry_policy:
+      limit: 2
+      interval_sec: 30
+      backoff: true

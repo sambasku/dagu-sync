@@ -31,6 +31,7 @@ Step memakai `docker.run` ke container API yang sedang jalan. Script dan secret 
 | `achievement-scan.yaml` | `0 */6 * * *` | `pnpm scan:achievements` |
 | `baleho-release.yaml` | `*/5 * * * *` | `pnpm run:baleho-release` |
 | `feed-trending.yaml` | `*/15 * * * *` | `pnpm sync:feed-trending` |
+| `hashtag-trending.yaml` | `*/15 * * * *` | `pnpm sync:hashtag-trending` |
 | `hot-viewed-slots.yaml` | `*/5 * * * *` | `pnpm sync:hot-viewed-slots` |
 | `jinye-circle-purge.yaml` | `0 * * * *` | `pnpm purge:jinye-views` |
 | `leaderboard.yaml` | `*/15 * * * *` | `pnpm run:leaderboard-jobs` |
