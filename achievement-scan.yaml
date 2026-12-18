@@ -22,6 +22,10 @@
 # Dagu mati: award baru tertunda sampai Dagu hidup (idempoten, tick
 # berikutnya mengejar backfill bertahap).
 
+
+# Overlap: max_active_runs 1 - tick berikutnya dilewati kalau run sebelumnya
+# belum selesai (cegah race generation / double work).
+
 name: achievement-scan
 group: sambasku-api
 description: Scan semua katalog achievement aktif, award ke user yang cocok + notifikasi inbox.
@@ -31,6 +35,7 @@ tags:
 
 # Tiap 6 jam (sama dengan interval Worker lama). Timeout melindungi dari macet.
 schedule: "0 */6 * * *"
+max_active_runs: 1
 timeout_sec: 900
 hist_retention_days: 14
 

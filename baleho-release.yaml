@@ -20,8 +20,7 @@
 # (deploy API dulu).
 #
 # Idempoten: `notifyEndingSoon()` (H-1, 1x) lalu `releaseDue()` (batal
-# `awaiting_payment` lewat 48 jam, expire `live` lewat `ends_at`). Tick ganda
-# dengan Worker aman selama fase paralel.
+# `awaiting_payment` lewat 48 jam, expire `live` lewat `ends_at`).
 #
 # Dagu mati: baleho `awaiting_payment` lewat 48 jam tidak otomatis `cancelled`
 # dan baleho `live` lewat `ends_at` tidak otomatis `expired` (occupancy slot
@@ -29,6 +28,15 @@
 # atau terlewat bila jendela H-1 lewat saat mati. Tidak ada data hilang;
 # kandidat dipilih dari kondisi baris, jadi tick pertama setelah hidup
 # mengejar semuanya.
+
+
+# Overlap: max_active_runs 1 - tick berikutnya dilewati kalau run sebelumnya
+# belum selesai (cegah race generation / double work).
+
+
+# Alarm: 3 run gagal berturut-turut (setelah retry) panggil ALERT_WEBHOOK_URL
+# dari .env host Dagu (mode 600), sekali; pesan pulih sekali. Wajib terpasang
+# di staging/prod sebelum diandalkan.
 
 name: baleho-release
 group: sambasku-api
@@ -39,6 +47,7 @@ tags:
 
 # Tiap 5 menit. Satu run biasanya hitungan detik; timeout melindungi dari macet.
 schedule: "*/5 * * * *"
+max_active_runs: 1
 timeout_sec: 300
 hist_retention_days: 14
 
@@ -52,3 +61,25 @@ steps:
       limit: 2
       interval_sec: 30
       backoff: true
+
+handler_on:
+  failure:
+    name: alert-after-3-failures
+    shell: sh
+    script: |
+      f=/tmp/dagu-"${DAG_NAME}".fail
+      n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 ))
+      echo "$n" > "$f"
+      [ "$n" -eq 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
+        -d "{\"content\":\"Dagu gagal 3x berturut-turut: ${DAG_NAME} (run ${DAG_RUN_ID})\"}" \
+        "${ALERT_WEBHOOK_URL}"
+      exit 0
+  success:
+    name: recovered-notice
+    shell: sh
+    script: |
+      f=/tmp/dagu-"${DAG_NAME}".fail
+      [ -f "$f" ] && [ "$(cat "$f")" -ge 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
+        -d "{\"content\":\"Dagu pulih: ${DAG_NAME}\"}" "${ALERT_WEBHOOK_URL}"
+      rm -f "$f"
+      exit 0

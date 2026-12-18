@@ -17,6 +17,15 @@
 # (deploy API dulu). Job terpisah dari feed-trending supaya gagal domain
 # satu tidak gagalkan yang lain.
 
+
+# Overlap: max_active_runs 1 - tick berikutnya dilewati kalau run sebelumnya
+# belum selesai (cegah race generation / double work).
+
+
+# Alarm: 3 run gagal berturut-turut (setelah retry) panggil ALERT_WEBHOOK_URL
+# dari .env host Dagu (mode 600), sekali; pesan pulih sekali. Wajib terpasang
+# di staging/prod sebelum diandalkan.
+
 name: hashtag-trending
 group: sambasku-api
 description: Hitung snapshot hashtag trending (Sedang dibicarakan) untuk empty hub pencarian.
@@ -26,6 +35,7 @@ tags:
 
 # Tiap 15 menit. Satu run biasanya < 10 detik; timeout melindungi dari macet.
 schedule: "*/15 * * * *"
+max_active_runs: 1
 timeout_sec: 600
 hist_retention_days: 14
 
@@ -39,3 +49,25 @@ steps:
       limit: 2
       interval_sec: 30
       backoff: true
+
+handler_on:
+  failure:
+    name: alert-after-3-failures
+    shell: sh
+    script: |
+      f=/tmp/dagu-"${DAG_NAME}".fail
+      n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 ))
+      echo "$n" > "$f"
+      [ "$n" -eq 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
+        -d "{\"content\":\"Dagu gagal 3x berturut-turut: ${DAG_NAME} (run ${DAG_RUN_ID})\"}" \
+        "${ALERT_WEBHOOK_URL}"
+      exit 0
+  success:
+    name: recovered-notice
+    shell: sh
+    script: |
+      f=/tmp/dagu-"${DAG_NAME}".fail
+      [ -f "$f" ] && [ "$(cat "$f")" -ge 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
+        -d "{\"content\":\"Dagu pulih: ${DAG_NAME}\"}" "${ALERT_WEBHOOK_URL}"
+      rm -f "$f"
+      exit 0

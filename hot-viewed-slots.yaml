@@ -24,6 +24,10 @@
 # kedaluwarsa tidak dipangkas. Tidak ada data hilang: tick pertama setelah
 # hidup memangkas dan mencatat ulang.
 
+
+# Overlap: max_active_runs 1 - tick berikutnya dilewati kalau run sebelumnya
+# belum selesai (cegah race generation / double work).
+
 name: hot-viewed-slots
 group: sambasku-api
 description: Sinkron slot Top 10 HITS tab viewed (prune cooldown habis, catat kata baru masuk).
@@ -33,6 +37,7 @@ tags:
 
 # Tiap 5 menit. Satu run biasanya < 5 detik; timeout melindungi dari macet.
 schedule: "*/5 * * * *"
+max_active_runs: 1
 timeout_sec: 120
 hist_retention_days: 14
 

@@ -39,4 +39,7 @@ Step memakai `docker.run` ke container API yang sedang jalan. Script dan secret 
 | `streak-reminder.yaml` | `*/10 * * * *` | `pnpm run:streak-reminder` |
 | `ping-supabase.yaml` | `0 */6 * * *` | curl ke Supabase, bukan `docker.run` |
 
+
+Job API memakai `max_active_runs: 1` (cegah overlap). Job kritis (feed-trending, hashtag-trending, leaderboard, baleho-release, notification-campaigns) punya `handler_on` alarm ke `ALERT_WEBHOOK_URL` (isi di `.env` host Dagu, mode 600 - bukan di file DAG).
+
 `ping-supabase` tidak memakai `API_SAMBASKU_CONTAINER`. Secret-nya `prod/supabase-url`, `prod/supabase-anon-key`, dan `prod/supabase-secret-key`.

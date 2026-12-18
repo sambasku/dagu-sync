@@ -29,6 +29,10 @@
 # mengejar (batch 50/tick) selama jam tenang masih terbuka. Pengingat untuk
 # hari WIB yang sudah lewat tidak dikejar.
 
+
+# Overlap: max_active_runs 1 - tick berikutnya dilewati kalau run sebelumnya
+# belum selesai (cegah race generation / double work).
+
 name: streak-reminder
 group: sambasku-api
 description: Kirim pengingat streak (inbox + FCM) ke user opt-in yang belum dapat reminder hari WIB ini.
@@ -38,6 +42,7 @@ tags:
 
 # Tiap 10 menit, batch 50 user/tick (Worker lama: tiap menit, batch 5).
 schedule: "*/10 * * * *"
+max_active_runs: 1
 timeout_sec: 300
 hist_retention_days: 14
 
