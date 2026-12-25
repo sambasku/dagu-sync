@@ -24,16 +24,15 @@
 # `max_active_runs: 1` mencegah dua run Dagu tumpang tindih (tick menit
 # berikutnya dilewati kalau run sebelumnya belum selesai).
 #
-# ALARM: job paling sensitif. 3 run gagal berturut-turut (masing-masing setelah
-# retry habis) memanggil webhook `ALERT_WEBHOOK_URL`, sekali. Isi URL di
-# `.env` host Dagu (mode 600, masuk `.gitignore`), BUKAN di file ini. Wajib terpasang sebelum cutover prod.
-#
 # Dagu mati: kampanye `scheduled` telat kirim sampai Dagu hidup; kampanye
 # `sending` berhenti di chunk terakhir (cursor/recipient tersimpan di DB).
 # Tidak ada data hilang, tick pertama setelah hidup menjalankan yang due dan
 # melanjutkan chunk.
 
-name: notification-campaigns
+# Alarm: 3 run gagal berturut-turut memanggil ALERT_WEBHOOK_URL sekali, lalu
+# pesan pulih sekali. Kalau webhook gagal, dicoba lagi di run berikutnya.
+# Cara memasang ALERT_WEBHOOK_URL: README.md bagian Alarm.
+
 group: sambasku-api
 description: Jalankan kampanye notifikasi terjadwal yang due + lanjutkan chunk sending; reset kuota WA bulanan.
 tags:
@@ -46,6 +45,9 @@ max_active_runs: 1
 timeout_sec: 180
 hist_retention_days: 14
 
+env:
+  - ALERT_AFTER: "3"
+
 steps:
   - name: run-notification-campaigns
     action: docker.run
@@ -57,28 +59,32 @@ steps:
       interval_sec: 20
       backoff: true
 
-# Alarm hanya setelah 3 run gagal berturut-turut (~3 menit), sekali, lalu
-# pesan pulih sekali. Satu tick gagal tidak berbahaya (idempoten, tick berikutnya
-# melanjutkan). Penghitung di /tmp container Dagu; hilang saat container dibuat
-# ulang (hitungan mulai 0 lagi, tidak fatal).
 handler_on:
-  failure:
-    name: alert-after-3-failures
+  exit:
+    name: alert
     shell: sh
+    # Blok script ini sama persis di semua DAG terjadwal (dicek scripts/check.sh).
+    # Selalu exit 0: alarm yang gagal terkirim dicoba lagi di run berikutnya.
     script: |
-      f=/tmp/notification-campaigns.fail
-      n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 ))
-      echo "$n" > "$f"
-      [ "$n" -eq 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
-        -d "{\"content\":\"Dagu gagal 3x berturut-turut: ${DAG_NAME} (run ${DAG_RUN_ID})\"}" \
-        "${ALERT_WEBHOOK_URL}"
-      exit 0
-  success:
-    name: recovered-notice
-    shell: sh
-    script: |
-      f=/tmp/notification-campaigns.fail
-      [ -f "$f" ] && [ "$(cat "$f")" -ge 3 ] && curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
-        -d "{\"content\":\"Dagu pulih: ${DAG_NAME}\"}" "${ALERT_WEBHOOK_URL}"
-      rm -f "$f"
+      f=/tmp/dagu-"${DAG_NAME}"
+      send() {
+        [ -n "${ALERT_WEBHOOK_URL}" ] || { echo "ALERT_WEBHOOK_URL kosong: alarm tidak terkirim" >&2; return 1; }
+        curl -fsS -m 10 --retry 2 -X POST -H "Content-Type: application/json" \
+          -d "{\"content\":\"$1\"}" "${ALERT_WEBHOOK_URL}"
+      }
+      case "${DAG_RUN_STATUS}" in
+        failed)
+          n=$(( $(cat "$f.fail" 2>/dev/null || echo 0) + 1 ))
+          echo "$n" > "$f.fail"
+          if [ "$n" -ge "${ALERT_AFTER}" ] && [ ! -f "$f.alerted" ]; then
+            send "Dagu gagal ${n}x berturut-turut: ${DAG_NAME} (run ${DAG_RUN_ID})" && touch "$f.alerted"
+          fi
+          ;;
+        succeeded)
+          rm -f "$f.fail"
+          if [ -f "$f.alerted" ]; then
+            send "Dagu pulih: ${DAG_NAME}" && rm -f "$f.alerted"
+          fi
+          ;;
+      esac
       exit 0

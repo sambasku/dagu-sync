@@ -1,0 +1,21 @@
+# Dagu DAG: uji alarm. Tanpa jadwal, hanya dijalankan manual saat aktivasi:
+# `dagu start alert-test`, atau tombol Start di UI (lebih tepat, karena memakai
+# env yang sama dengan server). Hijau = ALERT_WEBHOOK_URL sampai ke step dan
+# webhook menerima pesan. Merah = baca log step.
+
+group: sambasku-api
+description: Kirim satu pesan uji ke ALERT_WEBHOOK_URL (manual).
+tags:
+  - sambasku
+  - monitoring
+
+timeout_sec: 60
+hist_retention_days: 14
+
+steps:
+  - name: send-test-alert
+    shell: sh
+    script: |
+      [ -n "${ALERT_WEBHOOK_URL}" ] || { echo "ALERT_WEBHOOK_URL kosong. Lihat README.md bagian Alarm." >&2; exit 1; }
+      curl -fsS -m 10 -X POST -H "Content-Type: application/json" \
+        -d '{"content":"Uji alarm Dagu: webhook berfungsi."}' "${ALERT_WEBHOOK_URL}"

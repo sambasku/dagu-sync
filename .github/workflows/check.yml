@@ -1,0 +1,23 @@
+name: check
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # Samakan dengan versi Dagu di server.
+      DAGU_VERSION: 2.31.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang Dagu
+        run: |
+          mkdir -p "$RUNNER_TEMP/dagu"
+          curl -fsSL "https://github.com/dagu-org/dagu/releases/download/v${DAGU_VERSION}/dagu_${DAGU_VERSION}_linux_amd64.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/dagu"
+          echo "$RUNNER_TEMP/dagu" >> "$GITHUB_PATH"
+      - run: scripts/check.sh

@@ -1,14 +1,19 @@
+# Alarm: gagal 1 run (jadwal 6 jam, jangan menunggu 3x) memanggil
+# ALERT_WEBHOOK_URL sekali, lalu pesan pulih sekali. Kalau webhook gagal, dicoba lagi di run berikutnya.
+# Cara memasang ALERT_WEBHOOK_URL: README.md bagian Alarm.
+
 type: graph
-name: ping-supabase
 group: sambasku-api
 schedule: "0 */6 * * *" # Setiap 6 jam
+timeout_sec: 180
+hist_retention_days: 14
+
+env:
+  - ALERT_AFTER: "1"
 
 secrets:
   - name: SUPABASE_URL
     ref: prod/supabase-url
-
-  - name: SUPABASE_ANON_KEY
-    ref: prod/supabase-anon-key
 
   - name: SUPABASE_SECRET_KEY
     ref: prod/supabase-secret-key
@@ -24,7 +29,6 @@ steps:
       set -eu
 
       : "${SUPABASE_URL:?SUPABASE_URL tidak tersedia}"
-      : "${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY tidak tersedia}"
       : "${SUPABASE_SECRET_KEY:?SUPABASE_SECRET_KEY tidak tersedia}"
 
       echo "Checking Supabase database..."
@@ -45,3 +49,33 @@ steps:
 
       echo "Supabase database is reachable"
       echo "Ping record inserted successfully"
+
+handler_on:
+  exit:
+    name: alert
+    shell: sh
+    # Blok script ini sama persis di semua DAG terjadwal (dicek scripts/check.sh).
+    # Selalu exit 0: alarm yang gagal terkirim dicoba lagi di run berikutnya.
+    script: |
+      f=/tmp/dagu-"${DAG_NAME}"
+      send() {
+        [ -n "${ALERT_WEBHOOK_URL}" ] || { echo "ALERT_WEBHOOK_URL kosong: alarm tidak terkirim" >&2; return 1; }
+        curl -fsS -m 10 --retry 2 -X POST -H "Content-Type: application/json" \
+          -d "{\"content\":\"$1\"}" "${ALERT_WEBHOOK_URL}"
+      }
+      case "${DAG_RUN_STATUS}" in
+        failed)
+          n=$(( $(cat "$f.fail" 2>/dev/null || echo 0) + 1 ))
+          echo "$n" > "$f.fail"
+          if [ "$n" -ge "${ALERT_AFTER}" ] && [ ! -f "$f.alerted" ]; then
+            send "Dagu gagal ${n}x berturut-turut: ${DAG_NAME} (run ${DAG_RUN_ID})" && touch "$f.alerted"
+          fi
+          ;;
+        succeeded)
+          rm -f "$f.fail"
+          if [ -f "$f.alerted" ]; then
+            send "Dagu pulih: ${DAG_NAME}" && rm -f "$f.alerted"
+          fi
+          ;;
+      esac
+      exit 0
