@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="sambasku-v2.svg" alt="SambasKu" width="160" />
+</p>
+
 # DAGs Sync
 
 Sumber DAG Dagu SambasKu. Satu file satu job. Grup semuanya `sambasku-api`.
